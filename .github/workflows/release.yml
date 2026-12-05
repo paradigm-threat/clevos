@@ -1,0 +1,52 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: deps
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev pkg-config
+      - run: cargo build -p clevos-tray --release --features native-tray
+      - run: cp target/release/clevos-tray clevos-tray-linux-x86_64
+      - run: bash scripts/package-windows-w3.sh
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            clevos-tray-linux-x86_64
+            dist/clevos-windows-w3.zip
+            scripts/windows/install.ps1
+            scripts/linux/install-clevos-desktop.sh
+            scripts/macos/install-clevos-desktop.sh
+            version.json
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build -p clevos-tray --release --features native-tray
+      - run: bash scripts/package-windows-w3.sh
+        shell: bash
+        env:
+          # copy exe into staging via package script path
+          CLEVOS_WIN_EXE: target/release/clevos-tray.exe
+      - name: stage exe
+        shell: bash
+        run: |
+          mkdir -p dist/clevos-windows-w3
+          cp target/release/clevos-tray.exe dist/clevos-windows-w3/
+          cp target/release/clevos-tray.exe clevos-tray.exe
+          bash scripts/package-windows-w3.sh
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            clevos-tray.exe
+            dist/clevos-windows-w3.zip

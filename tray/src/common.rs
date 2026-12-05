@@ -1,0 +1,182 @@
+use anyhow::{Context, Result};
+use clap::Parser;
+use notify_rust::Notification;
+use semver::Version;
+use serde::Deserialize;
+use std::path::PathBuf;
+use std::process::Command;
+
+pub const EMBEDDED_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const DEFAULT_URL: &str = "https://clevos.app/";
+pub const GH_RELEASES: &str = "https://api.github.com/repos/paradigm-threat/clevos/releases/latest";
+pub const GL_RELEASES: &str = "https://gitlab.com/api/v4/projects/clevertree%2Fclevos/releases";
+
+#[derive(Parser, Debug)]
+#[command(name = "clevos-tray", about = "clevos desktop tray companion")]
+pub struct Args {
+    #[arg(long, env = "CLEVOS_URL", default_value = DEFAULT_URL)]
+    pub url: String,
+    #[arg(long)]
+    pub no_open: bool,
+    #[arg(long)]
+    pub check_updates: bool,
+    #[arg(long, env = "CLEVOS_VERSION_JSON")]
+    pub version_json: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub source: String,
+    pub page: String,
+}
+
+#[derive(Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    html_url: String,
+}
+
+#[derive(Deserialize)]
+struct GlRelease {
+    tag_name: String,
+    _links: Option<GlLinks>,
+}
+
+#[derive(Deserialize)]
+struct GlLinks {
+    #[serde(rename = "self")]
+    self_: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionFile {
+    pub version: Option<String>,
+    pub clevos_url: Option<String>,
+}
+
+pub fn strip_v(tag: &str) -> &str {
+    tag.strip_prefix('v').unwrap_or(tag)
+}
+
+pub fn parse_ver(s: &str) -> Option<Version> {
+    Version::parse(strip_v(s.trim())).ok()
+}
+
+fn http_get_json<T: for<'de> Deserialize<'de>>(url: &str) -> Result<T> {
+    let host = reqwest::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.to_string()))
+        .unwrap_or_default();
+    if host != "api.github.com" && host != "gitlab.com" && host != "github.com" {
+        anyhow::bail!("refusing non-forge host: {host}");
+    }
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(format!("clevos-tray/{EMBEDDED_VERSION}"))
+        .timeout(std::time::Duration::from_secs(12))
+        .build()?;
+    let resp = client.get(url).send().context("release fetch")?;
+    if !resp.status().is_success() {
+        anyhow::bail!("HTTP {} from {url}", resp.status());
+    }
+    Ok(resp.json()?)
+}
+
+pub fn check_for_updates(local: &Version) -> Option<UpdateInfo> {
+    let mut best: Option<UpdateInfo> = None;
+
+    if let Ok(gh) = http_get_json::<GhRelease>(GH_RELEASES) {
+        if let Some(remote) = parse_ver(&gh.tag_name) {
+            if &remote > local {
+                best = Some(UpdateInfo {
+                    version: strip_v(&gh.tag_name).to_string(),
+                    source: "GitHub".into(),
+                    page: gh.html_url,
+                });
+            }
+        }
+    }
+
+    if let Ok(list) = http_get_json::<Vec<GlRelease>>(GL_RELEASES) {
+        if let Some(gl) = list.first() {
+            if let Some(remote) = parse_ver(&gl.tag_name) {
+                let page = gl
+                    ._links
+                    .as_ref()
+                    .and_then(|l| l.self_.clone())
+                    .unwrap_or_else(|| "https://gitlab.com/clevertree/clevos/-/releases".into());
+                let take = match &best {
+                    None => true,
+                    Some(b) => parse_ver(&b.version).map(|v| remote > v).unwrap_or(true),
+                };
+                if take && &remote > local {
+                    best = Some(UpdateInfo {
+                        version: strip_v(&gl.tag_name).to_string(),
+                        source: "GitLab".into(),
+                        page,
+                    });
+                }
+            }
+        }
+    }
+
+    best
+}
+
+pub fn notify_update(info: &UpdateInfo) {
+    let body = format!(
+        "clevos {} available via {}.\nOpen {} to download.",
+        info.version, info.source, info.page
+    );
+    let _ = Notification::new()
+        .summary("clevos update available")
+        .body(&body)
+        .appname("clevos")
+        .timeout(notify_rust::Timeout::Milliseconds(12_000))
+        .show();
+}
+
+pub fn notify_msg(summary: &str, body: &str) {
+    let _ = Notification::new()
+        .summary(summary)
+        .body(body)
+        .appname("clevos")
+        .show();
+}
+
+pub fn open_clevos(url: &str) -> Result<()> {
+    let app_arg = format!("--app={url}");
+
+    #[cfg(target_os = "windows")]
+    let bins: &[&str] = &["msedge", "chrome", "microsoft-edge"];
+    #[cfg(target_os = "macos")]
+    let bins: &[&str] = &[
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ];
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let bins: &[&str] = &[
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "microsoft-edge",
+    ];
+
+    for bin in bins {
+        if Command::new(bin).arg(&app_arg).spawn().is_ok() {
+            return Ok(());
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        if Command::new("open").arg(url).spawn().is_ok() {
+            return Ok(());
+        }
+    }
+
+    open::that(url).context("open URL in default browser")?;
+    Ok(())
+}
