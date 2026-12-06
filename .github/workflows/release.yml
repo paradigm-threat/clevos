@@ -43,8 +43,14 @@ jobs:
           set -euo pipefail
           test -f target/release/clevos-tray.exe
           cp target/release/clevos-tray.exe clevos-tray.exe
+          # zip(1) optional — package script falls back to Compress-Archive
+          choco install zip -y >/dev/null 2>&1 || true
           bash scripts/package-windows-w3.sh
-          unzip -l dist/clevos-windows-w3.zip | grep -F clevos-tray.exe
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -l dist/clevos-windows-w3.zip | grep -F clevos-tray.exe
+          else
+            test -f dist/clevos-windows-w3/clevos-tray.exe
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: clevos-windows-w3

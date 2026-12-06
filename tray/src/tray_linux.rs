@@ -5,7 +5,7 @@ use crate::common::{
 };
 use anyhow::Result;
 use ksni::menu::*;
-use ksni::TrayMethods;
+use ksni::TrayService;
 use semver::Version;
 use std::sync::{Arc, Mutex};
 
@@ -117,7 +117,9 @@ pub fn run(url: String, local: Version, interval_secs: u64) -> Result<()> {
         local,
         update,
     };
-    let handle = tray.spawn_without_dbus_name()?;
-    handle.wait_for_exit();
+    // Block this thread on the StatusNotifierItem service loop.
+    TrayService::new(tray)
+        .run()
+        .map_err(|e| anyhow::anyhow!("ksni tray: {e}"))?;
     Ok(())
 }
