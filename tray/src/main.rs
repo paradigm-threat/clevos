@@ -11,8 +11,7 @@ mod common;
 use anyhow::Result;
 use clap::Parser;
 use common::{
-    check_for_updates, notify_update, open_clevos, parse_ver, resolve_version_json, Args,
-    EMBEDDED_VERSION,
+    check_for_updates, notify_update, parse_ver, resolve_version_json, Args, EMBEDDED_VERSION,
 };
 
 fn main() -> Result<()> {
@@ -48,7 +47,8 @@ fn main() -> Result<()> {
     }
 
     if !args.no_open {
-        let _ = open_clevos(&url);
+        let fs = !args.windowed && common::fullscreen_preferred();
+        let _ = common::open_clevos_mode(&url, fs);
     }
 
     let interval_secs = if args.update_interval_hours == 0 {
@@ -67,11 +67,11 @@ fn main() -> Result<()> {
 
     #[cfg(all(feature = "native-tray", target_os = "linux"))]
     {
-        return tray_linux::run(url, local_ver, interval_secs);
+        return tray_linux::run(url, local_ver, interval_secs, args.mcp_base.clone());
     }
     #[cfg(all(feature = "native-tray", any(target_os = "windows", target_os = "macos")))]
     {
-        return tray_gui::run(url, local_ver, interval_secs);
+        return tray_gui::run(url, local_ver, interval_secs, args.mcp_base.clone());
     }
 
     // Default: stay resident for periodic forge checks (no GTK/dbus required)

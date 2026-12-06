@@ -1,7 +1,8 @@
 //! Linux StatusNotifierItem tray via ksni (no GTK).
 
 use crate::common::{
-    check_for_updates, notify_msg, notify_update, open_clevos, UpdateInfo, EMBEDDED_VERSION,
+    check_for_updates, mcp_tool_call, notify_msg, notify_update, open_clevos_mode, UpdateInfo,
+    EMBEDDED_VERSION,
 };
 use anyhow::Result;
 use ksni::menu::*;
@@ -11,6 +12,7 @@ use std::sync::{Arc, Mutex};
 
 struct ClevosTray {
     url: String,
+    mcp_base: String,
     local: Version,
     update: Arc<Mutex<Option<UpdateInfo>>>,
 }
@@ -31,13 +33,55 @@ impl ksni::Tray for ClevosTray {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
             StandardItem {
-                label: "Open clevos".into(),
+                label: "Open fullscreen".into(),
                 activate: Box::new(|tray: &mut Self| {
-                    let _ = open_clevos(&tray.url);
+                    let _ = open_clevos_mode(&tray.url, true);
                 }),
                 ..Default::default()
             }
             .into(),
+            StandardItem {
+                label: "Open windowed".into(),
+                activate: Box::new(|tray: &mut Self| {
+                    let _ = open_clevos_mode(&tray.url, false);
+                }),
+                ..Default::default()
+            }
+            .into(),
+            MenuItem::Separator,
+            StandardItem {
+                label: "Enter receiver mode".into(),
+                activate: Box::new(|tray: &mut Self| {
+                    match mcp_tool_call(
+                        &tray.mcp_base,
+                        "os_receiver_enter",
+                        serde_json::json!({ "confirm": true }),
+                    ) {
+                        Ok(_) => notify_msg("clevos", "Receiver mode: enter requested."),
+                        Err(e) => notify_msg(
+                            "clevos",
+                            &format!("Receiver MCP unreachable ({e}). Toggle in Settings instead."),
+                        ),
+                    }
+                }),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
+                label: "Leave receiver mode".into(),
+                activate: Box::new(|tray: &mut Self| {
+                    match mcp_tool_call(&tray.mcp_base, "os_receiver_leave", serde_json::json!({})) {
+                        Ok(_) => notify_msg("clevos", "Receiver mode: leave requested."),
+                        Err(e) => notify_msg(
+                            "clevos",
+                            &format!("Receiver MCP unreachable ({e}). Toggle in Settings instead."),
+                        ),
+                    }
+                }),
+                ..Default::default()
+            }
+            .into(),
+            MenuItem::Separator,
             StandardItem {
                 label: "Check for updates".into(),
                 activate: Box::new(|tray: &mut Self| {
@@ -83,11 +127,11 @@ impl ksni::Tray for ClevosTray {
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
-        let _ = open_clevos(&self.url);
+        let _ = open_clevos_mode(&self.url, true);
     }
 }
 
-pub fn run(url: String, local: Version, interval_secs: u64) -> Result<()> {
+pub fn run(url: String, local: Version, interval_secs: u64, mcp_base: String) -> Result<()> {
     let update = Arc::new(Mutex::new(None));
     let update_bg = update.clone();
     let local_bg = local.clone();
@@ -114,10 +158,10 @@ pub fn run(url: String, local: Version, interval_secs: u64) -> Result<()> {
 
     let tray = ClevosTray {
         url,
+        mcp_base,
         local,
         update,
     };
-    // Block this thread on the StatusNotifierItem service loop.
     TrayService::new(tray)
         .run()
         .map_err(|e| anyhow::anyhow!("ksni tray: {e}"))?;

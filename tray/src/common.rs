@@ -25,6 +25,12 @@ pub struct Args {
     /// Hours between background forge checks (0 = launch only). Default 6.
     #[arg(long, env = "CLEVOS_UPDATE_INTERVAL_HOURS", default_value = "6")]
     pub update_interval_hours: u64,
+    /// Force windowed launch (overrides `CLEVOS_FULLSCREEN` default-on).
+    #[arg(long)]
+    pub windowed: bool,
+    /// Local/fleet gateway for SI MCP (`os_receiver_*`). Default `http://127.0.0.1:8080`.
+    #[arg(long, env = "CLEVOS_MCP_BASE", default_value = "http://127.0.0.1:8080")]
+    pub mcp_base: String,
 }
 
 #[derive(Debug, Clone)]
@@ -173,7 +179,24 @@ pub fn notify_msg(summary: &str, body: &str) {
         .show();
 }
 
+/// W3.1 default: fullscreen unless `CLEVOS_FULLSCREEN` is 0/false/off.
+pub fn fullscreen_preferred() -> bool {
+    match std::env::var("CLEVOS_FULLSCREEN") {
+        Ok(v) => {
+            let t = v.trim();
+            !(t == "0" || t.eq_ignore_ascii_case("false") || t.eq_ignore_ascii_case("off"))
+        }
+        Err(_) => true,
+    }
+}
+
+#[allow(dead_code)] // used by native-tray menus / callers
 pub fn open_clevos(url: &str) -> Result<()> {
+    open_clevos_mode(url, fullscreen_preferred())
+}
+
+/// Launch Edge/Chrome `--app=` with optional Steam-style `--start-fullscreen`.
+pub fn open_clevos_mode(url: &str, fullscreen: bool) -> Result<()> {
     let app_arg = format!("--app={url}");
 
     #[cfg(target_os = "windows")]
@@ -193,7 +216,12 @@ pub fn open_clevos(url: &str) -> Result<()> {
     ];
 
     for bin in bins {
-        if Command::new(bin).arg(&app_arg).spawn().is_ok() {
+        let mut cmd = Command::new(bin);
+        cmd.arg(&app_arg);
+        if fullscreen {
+            cmd.arg("--start-fullscreen");
+        }
+        if cmd.spawn().is_ok() {
             return Ok(());
         }
     }
@@ -207,4 +235,33 @@ pub fn open_clevos(url: &str) -> Result<()> {
 
     open::that(url).context("open URL in default browser")?;
     Ok(())
+}
+
+/// Call SI MCP tool on the local/fleet gateway (best-effort).
+#[allow(dead_code)] // used by native-tray receiver menu
+pub fn mcp_tool_call(mcp_base: &str, name: &str, arguments: serde_json::Value) -> Result<String> {
+    let base = mcp_base.trim_end_matches('/');
+    let url = format!("{base}/api/mcp/clevos-os");
+    let body = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": name, "arguments": arguments }
+    });
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(format!("clevos-tray/{EMBEDDED_VERSION}"))
+        .timeout(std::time::Duration::from_secs(8))
+        .build()?;
+    let resp = client
+        .post(&url)
+        .header("content-type", "application/json")
+        .json(&body)
+        .send()
+        .context("mcp POST")?;
+    let status = resp.status();
+    let text = resp.text().unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("MCP HTTP {status}: {text}");
+    }
+    Ok(text)
 }

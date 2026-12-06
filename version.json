@@ -1,7 +1,8 @@
 {
   "name": "clevos",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "clevosUrl": "https://clevos.app/",
+  "fullscreenDefault": true,
   "releases": {
     "github": "https://api.github.com/repos/paradigm-threat/clevos/releases/latest",
     "gitlab": "https://gitlab.com/api/v4/projects/clevertree%2Fclevos/releases"
