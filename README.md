@@ -34,15 +34,22 @@ Lab mirror: `\\nobiserv.local\Public\Relay\clevos-windows\`
 
 ## clevos-tray
 
+Default build needs **no** GTK/dbus — opens the web shell, checks forge Releases, posts OS notifications, and stays resident.
+
 ```bash
 cargo build -p clevos-tray --release
 ./target/release/clevos-tray                  # open shell + update check + stay resident
 ./target/release/clevos-tray --check-updates  # one-shot forge check
-# OS system tray icon (needs libdbus/gtk on Linux):
+./target/release/clevos-tray --no-open --update-interval-hours 6
+# OS system tray icon (StatusNotifier / tray-icon; needs libdbus + GTK on Linux):
 cargo build -p clevos-tray --release --features native-tray
 ```
 
-Update checks hit **only** GitHub + GitLab `clevos` Releases APIs.
+Env: `CLEVOS_URL`, `CLEVOS_VERSION_JSON`, `CLEVOS_UPDATE_INTERVAL_HOURS` (default `6`; `0` = launch-time check only).
+
+Update checks hit **only** `api.github.com` + `gitlab.com` (no redirects). Local version comes from `--version-json`, then `version.json` beside the binary, then the embedded crate version.
+
+Local smoke: `bash scripts/smoke-desktop.sh`
 
 ## Version
 

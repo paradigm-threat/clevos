@@ -13,6 +13,12 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item -Force (Join-Path $Root "Start-Clevos.cmd") (Join-Path $InstallDir "Start-Clevos.cmd")
 Copy-Item -Force (Join-Path $Root "Restore-ClevosExplorer.cmd") (Join-Path $InstallDir "Restore-ClevosExplorer.cmd") -ErrorAction SilentlyContinue
 Copy-Item -Force (Join-Path $Root "Check-ClevosUpdate.ps1") (Join-Path $InstallDir "Check-ClevosUpdate.ps1") -ErrorAction SilentlyContinue
+Copy-Item -Force (Join-Path $Root "Uninstall-Clevos.ps1") (Join-Path $InstallDir "Uninstall-Clevos.ps1") -ErrorAction SilentlyContinue
+if (Test-Path (Join-Path $Root "version.json")) {
+  Copy-Item -Force (Join-Path $Root "version.json") (Join-Path $InstallDir "version.json")
+}
+# Persist URL for Start-Clevos.cmd
+Set-Content -Path (Join-Path $InstallDir "clevos.env.cmd") -Value ("set CLEVOS_URL=" + $Url) -Encoding ASCII
 
 # Optional native tray binary if present in package
 $TraySrc = Join-Path $Root "clevos-tray.exe"

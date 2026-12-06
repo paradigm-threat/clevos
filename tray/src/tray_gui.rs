@@ -24,7 +24,7 @@ fn load_icon() -> tray_icon::Icon {
     tray_icon::Icon::from_rgba(img.into_raw(), w, h).expect("tray icon rgba")
 }
 
-pub fn run(url: String, local_ver: Version) -> Result<()> {
+pub fn run(url: String, local_ver: Version, interval_secs: u64) -> Result<()> {
     let update_slot: Arc<Mutex<Option<UpdateInfo>>> = Arc::new(Mutex::new(None));
     let update_slot_bg = update_slot.clone();
     let local_bg = local_ver.clone();
@@ -33,6 +33,18 @@ pub fn run(url: String, local_ver: Version) -> Result<()> {
             notify_update(&info);
             if let Ok(mut g) = update_slot_bg.lock() {
                 *g = Some(info);
+            }
+        }
+        if interval_secs == 0 {
+            return;
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(interval_secs));
+            if let Some(info) = check_for_updates(&local_bg) {
+                notify_update(&info);
+                if let Ok(mut g) = update_slot_bg.lock() {
+                    *g = Some(info);
+                }
             }
         }
     });

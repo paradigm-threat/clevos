@@ -22,6 +22,9 @@ pub struct Args {
     pub check_updates: bool,
     #[arg(long, env = "CLEVOS_VERSION_JSON")]
     pub version_json: Option<PathBuf>,
+    /// Hours between background forge checks (0 = launch only). Default 6.
+    #[arg(long, env = "CLEVOS_UPDATE_INTERVAL_HOURS", default_value = "6")]
+    pub update_interval_hours: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -69,18 +72,42 @@ fn http_get_json<T: for<'de> Deserialize<'de>>(url: &str) -> Result<T> {
         .ok()
         .and_then(|u| u.host_str().map(|h| h.to_string()))
         .unwrap_or_default();
-    if host != "api.github.com" && host != "gitlab.com" && host != "github.com" {
+    // Forge allowlist only — never follow redirects to other hosts for update metadata
+    if host != "api.github.com" && host != "gitlab.com" {
         anyhow::bail!("refusing non-forge host: {host}");
     }
     let client = reqwest::blocking::Client::builder()
         .user_agent(format!("clevos-tray/{EMBEDDED_VERSION}"))
         .timeout(std::time::Duration::from_secs(12))
+        .redirect(reqwest::redirect::Policy::none())
         .build()?;
     let resp = client.get(url).send().context("release fetch")?;
     if !resp.status().is_success() {
         anyhow::bail!("HTTP {} from {url}", resp.status());
     }
     Ok(resp.json()?)
+}
+
+/// Prefer explicit path, then `version.json` beside the executable, then CWD.
+pub fn resolve_version_json(explicit: Option<PathBuf>) -> Option<PathBuf> {
+    if let Some(p) = explicit {
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let cand = dir.join("version.json");
+            if cand.is_file() {
+                return Some(cand);
+            }
+        }
+    }
+    let cwd = PathBuf::from("version.json");
+    if cwd.is_file() {
+        return Some(cwd);
+    }
+    None
 }
 
 pub fn check_for_updates(local: &Version) -> Option<UpdateInfo> {
@@ -137,6 +164,7 @@ pub fn notify_update(info: &UpdateInfo) {
         .show();
 }
 
+#[allow(dead_code)] // used by native-tray menus
 pub fn notify_msg(summary: &str, body: &str) {
     let _ = Notification::new()
         .summary(summary)

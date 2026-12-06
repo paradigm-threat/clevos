@@ -9,10 +9,20 @@ Host identical assets on **GitHub** `paradigm-threat/clevos` and **GitLab** `cle
 | `clevos-windows-w3.zip` | Win scripts + optional `clevos-tray.exe` |
 | `install.ps1` | Windows one-liner entry |
 | `install-clevos-desktop.sh` | Linux/macOS installer |
-| `clevos-tray-linux-x86_64` | Linux companion binary |
+| `clevos-tray-linux-x86_64` (+ alias `clevos-tray`) | Linux companion binary |
 | `clevos-tray.exe` / macOS binary | Native tray when CI builds with `native-tray` |
+| `version.json` | Local version + default URL for installers |
 
-Update alerts (tray + shell) query **only** those forges’ Releases APIs.
+Update alerts (tray + shell) query **only** those forges’ Releases APIs (`api.github.com` + `gitlab.com`, no redirects).
+
+### Tray modes
+
+| Mode | Build | Behavior |
+|------|-------|----------|
+| Default | `cargo build -p clevos-tray --release` | Open shell, forge check, OS notifications, periodic re-check (`CLEVOS_UPDATE_INTERVAL_HOURS`, default 6) |
+| Native tray | `--features native-tray` | Same + StatusNotifier / tray-icon menu (needs dbus/GTK on Linux; CI uses this) |
+
+Quiet failures: offline / HTTP errors never surface to the user; only a newer forge tag posts a notification.
 
 ## Winget / Scoop / Flatpak (later)
 

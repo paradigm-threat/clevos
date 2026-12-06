@@ -9,11 +9,28 @@ BASE="${CLEVOS_INSTALL_BASE:-https://github.com/paradigm-threat/clevos/releases/
 
 mkdir -p "$INSTALL_DIR" "$BIN_DIR" "$AUTOSTART"
 
-if [[ -x "$(dirname "$0")/../../target/release/clevos-tray" ]]; then
-  cp -f "$(dirname "$0")/../../target/release/clevos-tray" "$INSTALL_DIR/clevos-tray"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -x "$SCRIPT_DIR/../../target/release/clevos-tray" ]]; then
+  cp -f "$SCRIPT_DIR/../../target/release/clevos-tray" "$INSTALL_DIR/clevos-tray"
 elif command -v curl >/dev/null; then
-  curl -fsSL "$BASE/clevos-tray-linux-x86_64" -o "$INSTALL_DIR/clevos-tray" || true
-  chmod +x "$INSTALL_DIR/clevos-tray" 2>/dev/null || true
+  # Prefer arch-specific name; fall back to release asset "clevos-tray"
+  tmp="$(mktemp)"
+  if curl -fsSL "$BASE/clevos-tray-linux-x86_64" -o "$tmp" \
+    || curl -fsSL "$BASE/clevos-tray" -o "$tmp"; then
+    if [[ -s "$tmp" ]]; then
+      mv -f "$tmp" "$INSTALL_DIR/clevos-tray"
+      chmod +x "$INSTALL_DIR/clevos-tray"
+    else
+      rm -f "$tmp"
+    fi
+  else
+    rm -f "$tmp"
+  fi
+fi
+if [[ -f "$SCRIPT_DIR/../../version.json" ]]; then
+  cp -f "$SCRIPT_DIR/../../version.json" "$INSTALL_DIR/version.json"
+elif command -v curl >/dev/null; then
+  curl -fsSL "$BASE/version.json" -o "$INSTALL_DIR/version.json" || true
 fi
 
 cat > "$INSTALL_DIR/start-clevos.sh" <<EOF

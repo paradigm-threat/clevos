@@ -1,6 +1,6 @@
 {
   "name": "clevos",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "clevosUrl": "https://clevos.app/",
   "releases": {
     "github": "https://api.github.com/repos/paradigm-threat/clevos/releases/latest",

@@ -11,15 +11,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: deps
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev pkg-config zip
       - run: cargo build -p clevos-tray --release --features native-tray
-      - run: cp target/release/clevos-tray clevos-tray-linux-x86_64
+      - run: |
+          cp target/release/clevos-tray clevos-tray-linux-x86_64
+          cp target/release/clevos-tray clevos-tray
       - run: bash scripts/package-windows-w3.sh
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
             clevos-tray-linux-x86_64
+            clevos-tray
             dist/clevos-windows-w3.zip
             scripts/windows/install.ps1
             scripts/linux/install-clevos-desktop.sh
@@ -32,18 +35,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo build -p clevos-tray --release --features native-tray
-      - run: bash scripts/package-windows-w3.sh
+      - name: package with exe
         shell: bash
         env:
-          # copy exe into staging via package script path
           CLEVOS_WIN_EXE: target/release/clevos-tray.exe
-      - name: stage exe
-        shell: bash
         run: |
-          mkdir -p dist/clevos-windows-w3
-          cp target/release/clevos-tray.exe dist/clevos-windows-w3/
+          set -euo pipefail
+          test -f target/release/clevos-tray.exe
           cp target/release/clevos-tray.exe clevos-tray.exe
           bash scripts/package-windows-w3.sh
+          unzip -l dist/clevos-windows-w3.zip | grep -F clevos-tray.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clevos-windows-w3
+          path: |
+            clevos-tray.exe
+            dist/clevos-windows-w3.zip
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:

@@ -87,7 +87,7 @@ impl ksni::Tray for ClevosTray {
     }
 }
 
-pub fn run(url: String, local: Version) -> Result<()> {
+pub fn run(url: String, local: Version, interval_secs: u64) -> Result<()> {
     let update = Arc::new(Mutex::new(None));
     let update_bg = update.clone();
     let local_bg = local.clone();
@@ -96,6 +96,18 @@ pub fn run(url: String, local: Version) -> Result<()> {
             notify_update(&info);
             if let Ok(mut g) = update_bg.lock() {
                 *g = Some(info);
+            }
+        }
+        if interval_secs == 0 {
+            return;
+        }
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(interval_secs));
+            if let Some(info) = check_for_updates(&local_bg) {
+                notify_update(&info);
+                if let Ok(mut g) = update_bg.lock() {
+                    *g = Some(info);
+                }
             }
         }
     });
