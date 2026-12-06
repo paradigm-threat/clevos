@@ -4,8 +4,6 @@
 # Else smbclient: //nobiserv.local/public (override CLEVOS_SMB_SHARE)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-"$ROOT/scripts/package-windows-w3.sh"
-ZIP="$ROOT/dist/clevos-windows-w3.zip"
 SHARE="${CLEVOS_SMB_SHARE:-//nobiserv.local/public}"
 REMOTE_DIR="Relay/clevos-windows"
 EXE=""
@@ -21,6 +19,12 @@ do
     break
   fi
 done
+# Package after resolving exe so the zip includes clevos-tray.exe when present
+if [[ -n "$EXE" ]]; then
+  export CLEVOS_WIN_EXE="$EXE"
+fi
+"$ROOT/scripts/package-windows-w3.sh"
+ZIP="$ROOT/dist/clevos-windows-w3.zip"
 
 # Git bundle of this repo for NAS mirror (repo + installer side-by-side)
 BUNDLE="$(mktemp --suffix=-clevos.bundle)"
