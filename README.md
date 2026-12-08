@@ -7,7 +7,7 @@ Desktop installers and **system tray companion** for the [clevos](https://clevos
 | **GitHub** | https://github.com/paradigm-threat/clevos |
 | **GitLab** | https://gitlab.com/clevertree/clevos |
 
-Tip/shell UI lives in `clevos-home` / relay-os; **this repo** ships Releases (tray binary + install scripts).
+Tip/shell UI lives in `clevos-home` / clevos; **this repo** ships Releases (tray binary + install scripts).
 
 ## Quick install
 
