@@ -30,6 +30,9 @@ jobs:
             scripts/windows/install.ps1
             scripts/linux/install-clevos-desktop.sh
             scripts/macos/install-clevos-desktop.sh
+            scripts/install-clevertree-components.sh
+            scripts/windows/Install-ClevertreeComponents.ps1
+            components.version.json
             version.json
 
   windows:

@@ -1,11 +1,16 @@
 # Install clevos W3.1 desktop companion (Startup + Start Menu).
 # Steam-style fullscreen by default (Explorer stays underneath).
 # Usage: powershell -ExecutionPolicy Bypass -File Install-Clevos.ps1 [-Windowed] [-McpBase url]
+#        [-NoComponents] [-ComponentsAutostart]
+# Also installs the pinned native components (Music, Chat; clevertree:// scheme) via
+# Install-ClevertreeComponents.ps1 unless -NoComponents or CLEVOS_COMPONENTS=0.
 param(
   [string]$Url = $(if ($env:CLEVOS_URL) { $env:CLEVOS_URL } else { "https://clevos.app/" }),
   [string]$McpBase = $(if ($env:CLEVOS_MCP_BASE) { $env:CLEVOS_MCP_BASE } else { "http://127.0.0.1:8080" }),
   [switch]$Windowed,
-  [switch]$NoStartup
+  [switch]$NoStartup,
+  [switch]$NoComponents,
+  [switch]$ComponentsAutostart
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,6 +25,10 @@ Copy-Item -Force (Join-Path $Root "Uninstall-Clevos.ps1") (Join-Path $InstallDir
 if (Test-Path (Join-Path $Root "version.json")) {
   Copy-Item -Force (Join-Path $Root "version.json") (Join-Path $InstallDir "version.json")
 }
+Copy-Item -Force (Join-Path $Root "Install-ClevertreeComponents.ps1") (Join-Path $InstallDir "Install-ClevertreeComponents.ps1") -ErrorAction SilentlyContinue
+foreach ($pin in @((Join-Path $Root "components.version.json"), (Join-Path $Root "..\..\components.version.json"))) {
+  if (Test-Path $pin) { Copy-Item -Force $pin (Join-Path $InstallDir "components.version.json"); break }
+}
 # Persist URL + W3.1 fullscreen default for Start-Clevos.cmd / tray
 $Fs = if ($Windowed) { "0" } else { "1" }
 $EnvLines = @(
@@ -33,6 +42,15 @@ Set-Content -Path (Join-Path $InstallDir "clevos.env.cmd") -Value ($EnvLines -jo
 $TraySrc = Join-Path $Root "clevos-tray.exe"
 if (Test-Path $TraySrc) {
   Copy-Item -Force $TraySrc (Join-Path $InstallDir "clevos-tray.exe")
+}
+
+# Native components (pinned clevertree-components release). Failure here never blocks the shell install.
+$ComponentsScript = Join-Path $InstallDir "Install-ClevertreeComponents.ps1"
+if (-not $NoComponents -and $env:CLEVOS_COMPONENTS -ne "0" -and (Test-Path $ComponentsScript)) {
+  $CtArgs = @("-ExecutionPolicy", "Bypass", "-File", $ComponentsScript)
+  if ($ComponentsAutostart) { $CtArgs += "-Autostart" }
+  & powershell @CtArgs
+  if ($LASTEXITCODE -ne 0) { Write-Warning "native components were not installed (exit $LASTEXITCODE)" }
 }
 
 $StartCmd = Join-Path $InstallDir "Start-Clevos.cmd"
