@@ -12,6 +12,8 @@ Host identical assets on **GitHub** `paradigm-threat/clevos` and **GitLab** `cle
 | `clevos-tray-linux-x86_64` (+ alias `clevos-tray`) | Linux companion binary |
 | `clevos-tray.exe` / macOS binary | Native tray when CI builds with `native-tray` |
 | `version.json` | Local version + default URL for installers |
+| `components.version.json` | Pinned clevertree-components release (URLs + sha256); see [`NATIVE_COMPONENTS.md`](NATIVE_COMPONENTS.md) |
+| `install-clevertree-components.sh` / `Install-ClevertreeComponents.ps1` | Native Music + Chat and the `clevertree://` scheme; called by the installers above |
 
 Update alerts (tray + shell) query **only** those forges’ Releases APIs (`api.github.com` + `gitlab.com`, no redirects).
 

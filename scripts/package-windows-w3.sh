@@ -6,6 +6,7 @@ STAGING="$DIST/clevos-windows-w3"
 mkdir -p "$STAGING"
 cp -f "$ROOT/scripts/windows/"*.cmd "$ROOT/scripts/windows/"*.ps1 "$STAGING/"
 cp -f "$ROOT/version.json" "$STAGING/"
+cp -f "$ROOT/components.version.json" "$STAGING/"
 cp -f "$ROOT/assets/tray-icon.png" "$STAGING/" 2>/dev/null || true
 # Windows .exe from CI env or local cross/native build
 if [[ -n "${CLEVOS_WIN_EXE:-}" && -f "$CLEVOS_WIN_EXE" ]]; then
@@ -29,6 +30,8 @@ clevos Windows W3.1 — Steam-style fullscreen
 5. Exit fullscreen: F11 or Alt+F4; CLEVOS_FULLSCREEN=0 for windowed default
 6. Restore-ClevosExplorer.cmd — only if you later change Winlogon Shell (W1 lab)
 7. Uninstall-Clevos.ps1 — remove Startup/Start Menu + %LOCALAPPDATA%\clevos
+8. Native components (Clevertree Music + Chat, clevertree:// links) install from the
+   release pinned in components.version.json; skip with -NoComponents
 
 Forge updates: GitHub + GitLab paradigm-threat/clevos and clevertree/clevos only.
 One-liner:

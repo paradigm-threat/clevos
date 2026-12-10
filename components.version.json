@@ -1,0 +1,12 @@
+{
+  "schema": "clevertree-components.version.v1",
+  "name": "clevertree-components",
+  "version": "0.1.0",
+  "tag": "v0.1.0",
+  "status": "unreleased",
+  "note": "Placeholder until clevertree-components v0.1.0 is tagged. Replace with scripts/pin-components.sh v0.1.0; installers skip components while platforms is empty.",
+  "releaseUrl": "https://github.com/paradigm-threat/clevertree-components/releases/tag/v0.1.0",
+  "baseUrl": "https://github.com/paradigm-threat/clevertree-components/releases/download/v0.1.0",
+  "platforms": {},
+  "files": []
+}

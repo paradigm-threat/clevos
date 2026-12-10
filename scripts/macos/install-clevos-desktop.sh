@@ -49,6 +49,20 @@ EOF
 
 launchctl unload "$PLIST" 2>/dev/null || true
 launchctl load "$PLIST" 2>/dev/null || true
+
+# Native components (pinned clevertree-components: Music, Chat, clevertree:// scheme).
+# CLEVOS_COMPONENTS=0 skips; failures never block the shell install.
+if [[ "${CLEVOS_COMPONENTS:-1}" != "0" ]]; then
+  CT_SCRIPT="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/../install-clevertree-components.sh"
+  if [[ ! -f "$CT_SCRIPT" ]]; then
+    CT_SCRIPT="$(mktemp)"
+    curl -fsSL "$BASE/install-clevertree-components.sh" -o "$CT_SCRIPT" || CT_SCRIPT=""
+  fi
+  if [[ -n "$CT_SCRIPT" ]]; then
+    CLEVOS_INSTALL_BASE="$BASE" bash "$CT_SCRIPT" || echo "warn: native components were not installed" >&2
+  fi
+fi
+
 "$INSTALL_DIR/start-clevos.sh" &
 
 echo "clevos macOS install complete → $INSTALL_DIR"

@@ -65,6 +65,20 @@ Exec=$( [[ -x $INSTALL_DIR/clevos-tray ]] && echo "$INSTALL_DIR/clevos-tray --ur
 X-GNOME-Autostart-enabled=true
 EOF
 
+# Native components (pinned clevertree-components: Music, Chat, clevertree:// scheme).
+# CLEVOS_COMPONENTS=0 skips; CLEVOS_COMPONENTS_AUTOSTART=1 starts Music at login.
+# Failures never block the shell install.
+if [[ "${CLEVOS_COMPONENTS:-1}" != "0" ]]; then
+  CT_SCRIPT="$SCRIPT_DIR/../install-clevertree-components.sh"
+  if [[ ! -f "$CT_SCRIPT" ]]; then
+    CT_SCRIPT="$(mktemp)"
+    curl -fsSL "$BASE/install-clevertree-components.sh" -o "$CT_SCRIPT" || CT_SCRIPT=""
+  fi
+  if [[ -n "$CT_SCRIPT" ]]; then
+    CLEVOS_INSTALL_BASE="$BASE" bash "$CT_SCRIPT" || echo "warn: native components were not installed" >&2
+  fi
+fi
+
 # Launch-time forge update check (background)
 if [[ -x "$INSTALL_DIR/clevos-tray" ]]; then
   "$INSTALL_DIR/clevos-tray" --url "$CLEVOS_URL" &
