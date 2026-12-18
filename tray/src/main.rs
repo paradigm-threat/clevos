@@ -7,6 +7,7 @@ mod tray_linux;
 mod tray_gui;
 
 mod common;
+mod menu_cache;
 
 use anyhow::Result;
 use clap::Parser;
