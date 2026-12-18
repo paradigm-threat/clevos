@@ -28,8 +28,8 @@ pub struct Args {
     /// Force windowed launch (overrides `CLEVOS_FULLSCREEN` default-on).
     #[arg(long)]
     pub windowed: bool,
-    /// Local/fleet gateway for SI MCP (`os_receiver_*`). Default `http://127.0.0.1:8080`.
-    #[arg(long, env = "CLEVOS_MCP_BASE", default_value = "http://127.0.0.1:8080")]
+    /// Local/fleet gateway for SI MCP (`os_receiver_*`). Default `http://127.0.0.1:8088`.
+    #[arg(long, env = "CLEVOS_MCP_BASE", default_value = "http://127.0.0.1:8088")]
     pub mcp_base: String,
 }
 
@@ -195,7 +195,105 @@ pub fn open_clevos(url: &str) -> Result<()> {
     open_clevos_mode(url, fullscreen_preferred())
 }
 
+/// User-agent token that is the page's only signal for app mode (host bridge,
+/// Exit chrome). Plain browser tabs never carry it.
+pub const HOST_TOKEN: &str = "clevos-host/1";
+
+/// `CLEVOS_HOST_MODE=1`, set by the OS installers (autostart, LaunchAgent, clevos.env.cmd).
+pub fn host_mode() -> bool {
+    std::env::var("CLEVOS_HOST_MODE").map(|v| v.trim() == "1").unwrap_or(false)
+}
+
+/// First dotted version in `text` -> major ("Google Chrome 131.0.6778.85" -> "131").
+fn first_major(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .find(|w| w.contains('.') && w.starts_with(|c: char| c.is_ascii_digit()))
+        .and_then(|w| w.split('.').next())
+        .map(str::to_string)
+}
+
+fn is_edge(bin: &str) -> bool {
+    bin.to_ascii_lowercase().contains("edge")
+}
+
+fn browser_major(bin: &str) -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        // msedge/chrome --version prints nothing on Windows; the updater beacon has it.
+        let key = if is_edge(bin) {
+            r"HKCU\Software\Microsoft\Edge\BLBeacon"
+        } else {
+            r"HKCU\Software\Google\Chrome\BLBeacon"
+        };
+        let out = Command::new("reg").args(["query", key, "/v", "version"]).output().ok()?;
+        first_major(&String::from_utf8_lossy(&out.stdout))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let out = Command::new(bin).arg("--version").output().ok()?;
+        first_major(&String::from_utf8_lossy(&out.stdout))
+    }
+}
+
+/// Standard Chromium user agent for this platform plus [`HOST_TOKEN`].
+pub fn host_user_agent(major: &str, edge: bool) -> String {
+    #[cfg(target_os = "windows")]
+    let platform = "Windows NT 10.0; Win64; x64";
+    #[cfg(target_os = "macos")]
+    let platform = "Macintosh; Intel Mac OS X 10_15_7";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let platform = "X11; Linux x86_64";
+    let edg = if edge { format!(" Edg/{major}.0.0.0") } else { String::new() };
+    format!(
+        "Mozilla/5.0 ({platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36{edg} {HOST_TOKEN}"
+    )
+}
+
+/// Dedicated profile per browser: `--user-agent` only applies to a fresh browser process.
+fn host_profile_dir(bin: &str) -> PathBuf {
+    let name: String = std::path::Path::new(bin)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase().replace(' ', "-"))
+        .unwrap_or_else(|| "browser".into());
+    #[cfg(target_os = "windows")]
+    let root = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default().join("clevos");
+    #[cfg(target_os = "macos")]
+    let root = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("Library/Application Support/clevos");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let root = {
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        // Snap browsers cannot read hidden dirs like ~/.local/share.
+        let snap = if name == "chromium-browser" { "chromium" } else { name.as_str() };
+        if std::path::Path::new("/snap/bin").join(snap).exists() {
+            return home.join("snap").join(snap).join("common/clevos-profile");
+        }
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".local/share"))
+            .join("clevos")
+    };
+    root.join("browser").join(name)
+}
+
+/// Extra Chromium flags for app mode; empty unless [`host_mode`].
+fn host_args(bin: &str) -> Vec<String> {
+    if !host_mode() {
+        return Vec::new();
+    }
+    let major = browser_major(bin).unwrap_or_else(|| "131".into());
+    let dir = host_profile_dir(bin);
+    let _ = std::fs::create_dir_all(&dir);
+    vec![
+        format!("--user-data-dir={}", dir.display()),
+        format!("--user-agent={}", host_user_agent(&major, is_edge(bin))),
+    ]
+}
+
 /// Launch Edge/Chrome `--app=` with optional Steam-style `--start-fullscreen`.
+/// With `CLEVOS_HOST_MODE=1` the window runs in app mode (see [`HOST_TOKEN`]).
 pub fn open_clevos_mode(url: &str, fullscreen: bool) -> Result<()> {
     let app_arg = format!("--app={url}");
 
@@ -217,6 +315,7 @@ pub fn open_clevos_mode(url: &str, fullscreen: bool) -> Result<()> {
 
     for bin in bins {
         let mut cmd = Command::new(bin);
+        cmd.args(host_args(bin));
         cmd.arg(&app_arg);
         if fullscreen {
             cmd.arg("--start-fullscreen");
@@ -264,4 +363,29 @@ pub fn mcp_tool_call(mcp_base: &str, name: &str, arguments: serde_json::Value) -
         anyhow::bail!("MCP HTTP {status}: {text}");
     }
     Ok(text)
+}
+
+#[cfg(test)]
+mod host_mode_tests {
+    use super::*;
+
+    #[test]
+    fn parses_major_from_version_output() {
+        assert_eq!(first_major("Google Chrome 131.0.6778.85").as_deref(), Some("131"));
+        assert_eq!(first_major("Chromium 143.0.1 snap").as_deref(), Some("143"));
+        assert_eq!(
+            first_major("    version    REG_SZ    142.0.3595.53\r\n").as_deref(),
+            Some("142")
+        );
+        assert_eq!(first_major("no version here"), None);
+    }
+
+    #[test]
+    fn user_agent_carries_host_token() {
+        let ua = host_user_agent("131", false);
+        assert!(ua.contains("Chrome/131.0.0.0"));
+        assert!(ua.ends_with(" clevos-host/1"));
+        assert!(!ua.contains("Edg/"));
+        assert!(host_user_agent("131", true).contains(" Edg/131.0.0.0 clevos-host/1"));
+    }
 }

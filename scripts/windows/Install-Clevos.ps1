@@ -6,7 +6,7 @@
 # Install-ClevertreeComponents.ps1 unless -NoComponents or CLEVOS_COMPONENTS=0.
 param(
   [string]$Url = $(if ($env:CLEVOS_URL) { $env:CLEVOS_URL } else { "https://clevos.app/" }),
-  [string]$McpBase = $(if ($env:CLEVOS_MCP_BASE) { $env:CLEVOS_MCP_BASE } else { "http://127.0.0.1:8080" }),
+  [string]$McpBase = $(if ($env:CLEVOS_MCP_BASE) { $env:CLEVOS_MCP_BASE } else { "http://127.0.0.1:8088" }),
   [switch]$Windowed,
   [switch]$NoStartup,
   [switch]$NoComponents,
@@ -19,6 +19,7 @@ $InstallDir = Join-Path $env:LOCALAPPDATA "clevos"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
 Copy-Item -Force (Join-Path $Root "Start-Clevos.cmd") (Join-Path $InstallDir "Start-Clevos.cmd")
+Copy-Item -Force (Join-Path $Root "Open-ClevosApp.ps1") (Join-Path $InstallDir "Open-ClevosApp.ps1")
 Copy-Item -Force (Join-Path $Root "Restore-ClevosExplorer.cmd") (Join-Path $InstallDir "Restore-ClevosExplorer.cmd") -ErrorAction SilentlyContinue
 Copy-Item -Force (Join-Path $Root "Check-ClevosUpdate.ps1") (Join-Path $InstallDir "Check-ClevosUpdate.ps1") -ErrorAction SilentlyContinue
 Copy-Item -Force (Join-Path $Root "Uninstall-Clevos.ps1") (Join-Path $InstallDir "Uninstall-Clevos.ps1") -ErrorAction SilentlyContinue
@@ -34,7 +35,9 @@ $Fs = if ($Windowed) { "0" } else { "1" }
 $EnvLines = @(
   ("set CLEVOS_URL=" + $Url),
   ("set CLEVOS_FULLSCREEN=" + $Fs),
-  ("set CLEVOS_MCP_BASE=" + $McpBase)
+  ("set CLEVOS_MCP_BASE=" + $McpBase),
+  # OS integration: app mode (host bridge + Exit). Plain browser tabs never get it.
+  ("set CLEVOS_HOST_MODE=1")
 )
 Set-Content -Path (Join-Path $InstallDir "clevos.env.cmd") -Value ($EnvLines -join "`r`n") -Encoding ASCII
 
