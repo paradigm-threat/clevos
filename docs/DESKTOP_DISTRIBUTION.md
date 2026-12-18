@@ -8,7 +8,7 @@ Host identical assets on **GitHub** `paradigm-threat/clevos` and **GitLab** `cle
 |-------|---------|
 | `clevos-windows-w3.zip` | Win scripts + optional `clevos-tray.exe` |
 | `install.ps1` | Windows one-liner entry |
-| `install-clevos-desktop.sh` | Linux/macOS installer |
+| `install-clevos-desktop.sh` | Linux/macOS entry point (runs `install-clevos-desktop-linux.sh` or `-macos.sh`) |
 | `clevos-tray-linux-x86_64` (+ alias `clevos-tray`) | Linux companion binary |
 | `clevos-tray.exe` / macOS binary | Native tray when CI builds with `native-tray` |
 | `version.json` | Local version + default URL for installers |

@@ -7,7 +7,7 @@ variables:
 
 build-linux:
   stage: build
-  image: rust:1.85-bookworm
+  image: rust:1-bookworm
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends
         libdbus-1-dev libgtk-3-dev libayatana-appindicator3-dev libxdo-dev
@@ -16,6 +16,8 @@ build-linux:
     - cargo build -p clevos-tray --release --features native-tray
     - cp target/release/clevos-tray clevos-tray-linux-x86_64
     - cp target/release/clevos-tray clevos-tray
+    - cp scripts/linux/install-clevos-desktop.sh install-clevos-desktop-linux.sh
+    - cp scripts/macos/install-clevos-desktop.sh install-clevos-desktop-macos.sh
     - bash scripts/package-windows-w3.sh
   artifacts:
     paths:
@@ -23,10 +25,11 @@ build-linux:
       - clevos-tray
       - dist/clevos-windows-w3.zip
       - scripts/windows/install.ps1
-      - scripts/linux/install-clevos-desktop.sh
+      - scripts/install-clevos-desktop.sh
+      - install-clevos-desktop-linux.sh
+      - install-clevos-desktop-macos.sh
       - scripts/linux/clevos-ubuntu-open.sh
       - scripts/linux/clevos-host-bridge.py
-      - scripts/macos/install-clevos-desktop.sh
       - version.json
     expire_in: 14 days
   rules:
@@ -48,10 +51,11 @@ release-gitlab:
         clevos-tray \
         dist/clevos-windows-w3.zip \
         scripts/windows/install.ps1 \
-        scripts/linux/install-clevos-desktop.sh \
+        scripts/install-clevos-desktop.sh \
+        install-clevos-desktop-linux.sh \
+        install-clevos-desktop-macos.sh \
         scripts/linux/clevos-ubuntu-open.sh \
         scripts/linux/clevos-host-bridge.py \
-        scripts/macos/install-clevos-desktop.sh \
         version.json \
         --clobber || true
   rules:

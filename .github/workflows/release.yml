@@ -19,6 +19,8 @@ jobs:
       - run: |
           cp target/release/clevos-tray clevos-tray-linux-x86_64
           cp target/release/clevos-tray clevos-tray
+          cp scripts/linux/install-clevos-desktop.sh install-clevos-desktop-linux.sh
+          cp scripts/macos/install-clevos-desktop.sh install-clevos-desktop-macos.sh
       - run: bash scripts/package-windows-w3.sh
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
@@ -28,10 +30,11 @@ jobs:
             clevos-tray
             dist/clevos-windows-w3.zip
             scripts/windows/install.ps1
-            scripts/linux/install-clevos-desktop.sh
+            scripts/install-clevos-desktop.sh
+            install-clevos-desktop-linux.sh
+            install-clevos-desktop-macos.sh
             scripts/linux/clevos-ubuntu-open.sh
             scripts/linux/clevos-host-bridge.py
-            scripts/macos/install-clevos-desktop.sh
             scripts/install-clevertree-components.sh
             scripts/windows/Install-ClevertreeComponents.ps1
             components.version.json

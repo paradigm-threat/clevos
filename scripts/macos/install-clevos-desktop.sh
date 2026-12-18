@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# curl -fsSL …/install-clevos-desktop.sh | bash   (macOS)
+# curl -fsSL …/install-clevos-desktop.sh | bash   (macOS; release asset install-clevos-desktop-macos.sh)
 set -euo pipefail
 CLEVOS_URL="${CLEVOS_URL:-https://clevos.app/}"
 INSTALL_DIR="$HOME/Library/Application Support/clevos"

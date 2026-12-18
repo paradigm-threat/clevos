@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 fail=0
 
 echo "== forge assets =="
-for path in install.ps1 clevos-windows-w3.zip install-clevos-desktop.sh version.json clevos-tray clevos-tray-linux-x86_64; do
+for path in install.ps1 clevos-windows-w3.zip install-clevos-desktop.sh install-clevos-desktop-linux.sh install-clevos-desktop-macos.sh version.json clevos-tray clevos-tray-linux-x86_64; do
   code=$(curl -sSL -o /dev/null -w "%{http_code}" \
     "https://github.com/paradigm-threat/clevos/releases/latest/download/$path" || true)
   echo "  $path -> HTTP $code"
