@@ -24,6 +24,8 @@ build-linux:
       - dist/clevos-windows-w3.zip
       - scripts/windows/install.ps1
       - scripts/linux/install-clevos-desktop.sh
+      - scripts/linux/clevos-ubuntu-open.sh
+      - scripts/linux/clevos-host-bridge.py
       - scripts/macos/install-clevos-desktop.sh
       - version.json
     expire_in: 14 days
@@ -47,6 +49,8 @@ release-gitlab:
         dist/clevos-windows-w3.zip \
         scripts/windows/install.ps1 \
         scripts/linux/install-clevos-desktop.sh \
+        scripts/linux/clevos-ubuntu-open.sh \
+        scripts/linux/clevos-host-bridge.py \
         scripts/macos/install-clevos-desktop.sh \
         version.json \
         --clobber || true

@@ -1,27 +1,40 @@
 # clevos (desktop distribution)
 
-Desktop installers and **system tray companion** for the [clevos](https://clevos.app/) web OS (Profile W3: Edge/Chrome `--app=`).
+Desktop installers and **system tray companion** for the [clevos](https://clevos.app/) web OS.
+
+| Profile | Platform | Notes |
+|---------|----------|-------|
+| **C** | Ubuntu / Linux | Fullscreen Chromium `--app=` in app mode + **host bridge** `:8765` (GNOME stays underneath) |
+| **W3** | Windows | Edge/Chrome `--app=` fullscreen; Explorer underneath |
 
 | Forge | URL |
 |-------|-----|
 | **GitHub** | https://github.com/paradigm-threat/clevos |
 | **GitLab** | https://gitlab.com/clevertree/clevos |
 
-Tip/shell UI lives in `clevos-home` / clevos; **this repo** ships Releases (tray binary + install scripts).
+Tip/shell UI lives in `clevos-home` / clevos; **this repo** ships Releases (tray binary + install scripts + Profile C bridge).
 
 ## Quick install
 
-**Windows (PowerShell):**
+**Windows (PowerShell) — Profile W3:**
 
 ```powershell
 irm https://github.com/paradigm-threat/clevos/releases/latest/download/install.ps1 | iex
 ```
 
-**Linux:**
+**Linux — Profile C:**
 
 ```bash
 curl -fsSL https://github.com/paradigm-threat/clevos/releases/latest/download/install-clevos-desktop.sh | bash
+# Smoke: curl -fsS http://127.0.0.1:8765/health
+# Open:  clevos   or   gtk-launch clevos
 ```
+
+Env: `RELAY_WEB_URL` / `CLEVOS_URL`, `CLEVOS_FULLSCREEN=0` (windowed), `CLEVOS_AUTOSTART=1` (opt-in), `CLEVOS_BRIDGE_PORT`, `CLEVOS_HOST_MODE=0` (plain web tab, no app mode).
+
+App mode (host bridge, Exit to Ubuntu) only exists in windows these launchers open: they use a dedicated browser profile whose user agent carries `clevos-host/1`. A normal browser tab on clevos.app never shows host features.
+
+Same U1 contract as relay `clevos/scripts/install-web-launcher.sh`; `scripts/linux/clevos-ubuntu-open.sh` and `clevos-host-bridge.py` are vendored from `relay/clevos/scripts/`.
 
 **macOS:**
 
