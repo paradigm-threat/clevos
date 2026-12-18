@@ -35,9 +35,23 @@ fi
 
 cat > "$INSTALL_DIR/start-clevos.sh" <<EOF
 #!/usr/bin/env bash
+# OS integration: app mode (host bridge + Exit) via a clevos-host/1 user-agent token in a
+# dedicated profile. A plain browser tab on clevos.app never gets it. CLEVOS_HOST_MODE=0 opts out.
 URL="\${CLEVOS_URL:-$CLEVOS_URL}"
+HOST_MODE="\${CLEVOS_HOST_MODE:-1}"
 for b in google-chrome google-chrome-stable chromium chromium-browser microsoft-edge; do
   if command -v "\$b" >/dev/null 2>&1; then
+    if [[ "\$HOST_MODE" == "1" ]]; then
+      major="\$("\$b" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -1 | cut -d. -f1)"
+      name="\$b"; [[ "\$name" == chromium-browser ]] && name=chromium
+      if [[ -x "/snap/bin/\$name" ]]; then dir="\$HOME/snap/\$name/common/clevos-profile"
+      else dir="$INSTALL_DIR/browser/\$name"; fi
+      mkdir -p "\$dir"
+      edg=""; [[ "\$b" == *edge* ]] && edg=" Edg/\${major:-131}.0.0.0"
+      exec "\$b" --user-data-dir="\$dir" \\
+        --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/\${major:-131}.0.0.0 Safari/537.36\$edg clevos-host/1" \\
+        --app="\$URL"
+    fi
     exec "\$b" --app="\$URL"
   fi
 done
@@ -61,7 +75,7 @@ cat > "$AUTOSTART/clevos.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=clevos
-Exec=$( [[ -x $INSTALL_DIR/clevos-tray ]] && echo "$INSTALL_DIR/clevos-tray --url $CLEVOS_URL" || echo "$INSTALL_DIR/start-clevos.sh" )
+Exec=$( [[ -x $INSTALL_DIR/clevos-tray ]] && echo "env CLEVOS_HOST_MODE=1 $INSTALL_DIR/clevos-tray --url $CLEVOS_URL" || echo "$INSTALL_DIR/start-clevos.sh" )
 X-GNOME-Autostart-enabled=true
 EOF
 
@@ -81,7 +95,7 @@ fi
 
 # Launch-time forge update check (background)
 if [[ -x "$INSTALL_DIR/clevos-tray" ]]; then
-  "$INSTALL_DIR/clevos-tray" --url "$CLEVOS_URL" &
+  CLEVOS_HOST_MODE=1 "$INSTALL_DIR/clevos-tray" --url "$CLEVOS_URL" &
 else
   "$INSTALL_DIR/start-clevos.sh" &
 fi
